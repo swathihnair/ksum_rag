@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KSUM Chatbot Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c5f2d;
+        }
+        .status {
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .status.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .status.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        button {
+            background: #2c5f2d;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #1e4620;
+        }
+        #chatInput {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            margin: 10px 0;
+        }
+        #response {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin-top: 20px;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Kerala Startup Mission Chatbot Test</h1>
+        
+        <div id="statusDiv" class="status">
+            <strong>Checking backend status...</strong>
+        </div>
+
+        <h3>Test Questions:</h3>
+        <button onclick="askQuestion('What is Kerala Startup Mission?')">What is KSUM?</button>
+        <button onclick="askQuestion('What funding programs are available?')">Funding Programs</button>
+        <button onclick="askQuestion('Tell me about incubation programs')">Incubation</button>
+        
+        <h3>Or ask your own question:</h3>
+        <input type="text" id="chatInput" placeholder="Type your question here..." />
+        <button onclick="askCustomQuestion()">Send</button>
+
+        <div id="response"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8000';
+
+        // Check backend status on load
+        async function checkStatus() {
+            const statusDiv = document.getElementById('statusDiv');
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                
+                statusDiv.className = 'status success';
+                statusDiv.innerHTML = `
+                    <strong>✅ Backend Status: ${data.status}</strong><br>
+                    Model: ${data.model}<br>
+                    Documents: ${data.documents}<br>
+                    Chunks: ${data.chunks}<br>
+                    <br>
+                    <strong>🌐 Web Scraping: ENABLED</strong> - Fetching live data from startupmission.kerala.gov.in
+                `;
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `
+                    <strong>❌ Backend Error</strong><br>
+                    ${error.message}<br><br>
+                    Make sure the backend is running at http://127.0.0.1:8000
+                `;
+            }
+        }
+
+        async function askQuestion(question) {
+            const responseDiv = document.getElementById('response');
+            responseDiv.innerHTML = '<div class="loading">🔄 Fetching live data from KSUM website and generating response...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: question,
+                        session_id: 'test-' + Date.now()
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                let html = `<strong>Question:</strong> ${question}\n\n`;
+                html += `<strong>Answer:</strong>\n${data.answer}\n\n`;
+                
+                if (data.sources && data.sources.length > 0) {
+                    html += `<strong>Sources:</strong>\n`;
+                    data.sources.forEach((source, i) => {
+                        html += `\n${i + 1}. ${source.document} (Score: ${source.score})\n`;
+                        html += `   ${source.preview}\n`;
+                    });
+                }
+
+                responseDiv.innerHTML = html;
+
+            } catch (error) {
+                responseDiv.innerHTML = `<div class="status error"><strong>Error:</strong> ${error.message}</div>`;
+            }
+        }
+
+        function askCustomQuestion() {
+            const input = document.getElementById('chatInput');
+            const question = input.value.trim();
+            if (question) {
+                askQuestion(question);
+                input.value = '';
+            }
+        }
+
+        // Allow Enter key to send
+        document.getElementById('chatInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                askCustomQuestion();
+            }
+        });
+
+        // Check status on load
+        checkStatus();
+    </script>
+</body>
+</html>
